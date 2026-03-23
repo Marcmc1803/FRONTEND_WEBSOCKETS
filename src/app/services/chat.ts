@@ -37,20 +37,34 @@ export class Chat {
     return this.http.get<Mensaje[]>(`${this.SERVER_URL}/mensajes`);
   }
 
-  joinOrganization(organizacionId: string): void {
-    this.socket.emit('join-organization', organizacionId);
+  // Ens unim al xat tal com diu el backend
+  joinChat(usuarioId: string, nombre: string): void {
+    console.log(`[Socket] Entrant al xat com a: ${nombre}`);
+    this.socket.emit('join-chat', { usuarioId, nombre });
   }
 
+  // Per pillar qui hi ha online
+  getActiveUsers(): Observable<any[]> {
+    return new Observable((observer) => {
+      this.socket.on('active-users', (users: any[]) => {
+        console.log('[Socket] Gent connectada:', users);
+        observer.next(users);
+      });
+    });
+  }
+
+  // Per enviar un missatge
   sendMessage(mensaje: Mensaje): void {
+    console.log('[Socket] Enviant missatge:', mensaje);
     this.socket.emit('message', mensaje);
   }
 
-  sendTyping(usuario: string, usuarioName: string): void {
-  this.socket.emit('typing', { usuario: usuario, usuarioName: usuarioName });
+  sendTyping(usuarioId: string, nombre: string): void {
+    this.socket.emit('typing', { usuarioId, nombre });
   }
 
-  stopTyping(usuario: string, usuarioName: string): void {
-  this.socket.emit('stop-typing', { usuario: usuario, usuarioName: usuarioName });
+  stopTyping(usuarioId: string, nombre: string): void {
+    this.socket.emit('stop-typing', { usuarioId, nombre });
   }
   onUserTyping(): Observable<any> {
     return new Observable((observer) => {
@@ -68,14 +82,17 @@ export class Chat {
     });
   }
 
+  // Per rebre els missatges nous
   getMessages(): Observable<Mensaje> {
     return new Observable((observer) => {
       this.socket.on('message', (data: Mensaje) => {
+        console.log('[Socket] Nou missatge rebut:', data);
         observer.next(data);
       });
     });
   }
 
+  // Per tancar el xinguito
   disconnect(): void {
     if (this.socket) {
       this.socket.disconnect();

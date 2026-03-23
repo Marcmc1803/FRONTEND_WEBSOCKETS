@@ -13,26 +13,28 @@ import { Router } from '@angular/router';
   styleUrl: './chat.css',
 })
 export class ChatComponent implements OnInit, OnDestroy {
-  public usuarioActivo: string = ''; 
+  public usuarioActivo: string = '';
   public usuarioActivoName: string = '';
   public organizacionActiva: string = '';
   public organizacionActivaName: string = '';
-  
+
   public nuevoMensaje: string = '';
   public mensajes: Mensaje[] = [];
+  public usuariosConectados: any[] = [];
 
   public typingUser: string | null = null;
 
   private messageSub!: Subscription;
   private typingSub!: Subscription;
   private stopTypingSub!: Subscription;
+  private activeUsersSub!: Subscription;
   private typingTimeout: any;
 
   constructor(
     private chatService: Chat,
     private router: Router,
     private cdr: ChangeDetectorRef
-  ) {}
+  ) { }
 
   ngOnInit(): void {
     if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -52,7 +54,8 @@ export class ChatComponent implements OnInit, OnDestroy {
       this.scrollToBottom();
     });
 
-    this.chatService.joinOrganization(this.organizacionActiva);
+    // Ens unim al xat global tal com vulgui el backend 
+    this.chatService.joinChat(this.usuarioActivo, this.usuarioActivoName);
 
     this.messageSub = this.chatService.getMessages().subscribe((mensaje: Mensaje) => {
       this.mensajes.push(mensaje);
@@ -60,12 +63,19 @@ export class ChatComponent implements OnInit, OnDestroy {
     });
 
     this.typingSub = this.chatService.onUserTyping().subscribe((data: any) => {
-      this.typingUser = `${data.usuarioName} está escribiendo...`;
+      this.typingUser = `${data.nombre} està escrivint...`;
       this.cdr.detectChanges();
     });
 
-    this.stopTypingSub = this.chatService.onUserStopTyping().subscribe(() => {
+    this.stopTypingSub = this.chatService.onUserStopTyping().subscribe((data: any) => {
+      // Quan ens diuen que paren, traiem el text
       this.typingUser = null;
+      this.cdr.detectChanges();
+    });
+
+    // Escolitem qui està online
+    this.activeUsersSub = this.chatService.getActiveUsers().subscribe((users: any[]) => {
+      this.usuariosConectados = users;
       this.cdr.detectChanges();
     });
   }
@@ -74,6 +84,7 @@ export class ChatComponent implements OnInit, OnDestroy {
     if (this.messageSub) this.messageSub.unsubscribe();
     if (this.typingSub) this.typingSub.unsubscribe();
     if (this.stopTypingSub) this.stopTypingSub.unsubscribe();
+    if (this.activeUsersSub) this.activeUsersSub.unsubscribe();
     this.chatService.disconnect();
   }
 
@@ -92,6 +103,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   }
 
   onTyping(): void {
+    // Avisem que estem teclejant
     this.chatService.sendTyping(this.usuarioActivo, this.usuarioActivoName);
     clearTimeout(this.typingTimeout);
     this.typingTimeout = setTimeout(() => {
